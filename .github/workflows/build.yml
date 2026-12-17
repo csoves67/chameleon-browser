@@ -1,0 +1,53 @@
+name: Build Chameleon for Windows
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: chameleon
+          persist-credentials: false
+      - name: Get Firefox source
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git clone --depth 500 --branch release https://github.com/mozilla-firefox/firefox.git /c/ff
+      - name: Apply Chameleon changes
+        shell: bash
+        run: |
+          cd /c/ff
+          cat "$GITHUB_WORKSPACE/chameleon/src/chameleon.js" >> browser/base/content/browser.js
+          cat "$GITHUB_WORKSPACE/chameleon/src/prefs.js" >> browser/app/profile/firefox.js
+          printf '%s\n' 'ac_add_options --enable-artifact-builds' 'ac_add_options --with-app-name=chameleon' 'mk_add_options MOZ_OBJDIR=C:/ff/obj' > mozconfig
+      - name: Install MozillaBuild
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe -OutFile mb.exe
+          Start-Process .\mb.exe -ArgumentList '/S' -Wait
+      - name: Build
+        shell: cmd
+        env:
+          MACH_NO_TERMINAL_FOOTER: 1
+        run: |
+          set MOZILLABUILD=C:\mozilla-build
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "cd /c/ff && ./mach --no-interactive bootstrap --application-choice browser_artifact_mode && ./mach build && ./mach package"
+      - name: Add uBlock Origin
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem C:\ff\obj\dist\*.zip | Where-Object Name -match 'win64\.zip$' | Select-Object -First 1
+          if (-not $zip) { Get-ChildItem C:\ff\obj\dist; throw 'no package found' }
+          Expand-Archive $zip.FullName C:\out
+          $exe = Get-ChildItem C:\out -Recurse -Include chameleon.exe,firefox.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force "$($exe.DirectoryName)\distribution"
+          Copy-Item chameleon\src\policies.json "$($exe.DirectoryName)\distribution\"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chameleon-windows
+          path: C:\out
