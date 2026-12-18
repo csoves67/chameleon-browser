@@ -25,7 +25,7 @@ jobs:
           cd /c/ff
           cat "$GITHUB_WORKSPACE/chameleon/src/chameleon.js" >> browser/base/content/browser.js
           cat "$GITHUB_WORKSPACE/chameleon/src/prefs.js" >> browser/app/profile/firefox.js
-          printf '%s\n' 'ac_add_options --enable-artifact-builds' 'ac_add_options --with-app-name=chameleon' 'mk_add_options MOZ_OBJDIR=C:/ff/obj' > mozconfig
+          printf '%s\n' 'ac_add_options --enable-artifact-builds' 'mk_add_options MOZ_OBJDIR=C:/ff/obj' > mozconfig
       - name: Install MozillaBuild
         shell: pwsh
         run: |
