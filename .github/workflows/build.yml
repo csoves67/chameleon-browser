@@ -47,6 +47,40 @@ jobs:
           $exe = Get-ChildItem C:\out -Recurse -Include chameleon.exe,firefox.exe | Select-Object -First 1
           New-Item -ItemType Directory -Force "$($exe.DirectoryName)\distribution"
           Copy-Item chameleon\src\policies.json "$($exe.DirectoryName)\distribution\"
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $exe = Get-ChildItem C:\out -Recurse -Include chameleon.exe,firefox.exe | Select-Object -First 1
+          $src = $exe.DirectoryName
+          $name = $exe.Name
+          @"
+          [Setup]
+          AppName=Chameleon
+          AppVersion=1.0
+          DefaultDirName={localappdata}\Chameleon
+          DefaultGroupName=Chameleon
+          PrivilegesRequired=lowest
+          OutputDir=C:\installer
+          OutputBaseFilename=Chameleon-Setup
+          Compression=lzma2
+          SolidCompression=yes
+          ArchitecturesInstallIn64BitMode=x64compatible
+          UninstallDisplayIcon={app}\$name
+          [Files]
+          Source: "$src\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+          [Icons]
+          Name: "{group}\Chameleon"; Filename: "{app}\$name"
+          Name: "{autodesktop}\Chameleon"; Filename: "{app}\$name"
+          [Run]
+          Filename: "{app}\$name"; Description: "Launch Chameleon"; Flags: nowait postinstall skipifsilent
+          "@ -replace '(?m)^ {10}','' | Set-Content C:\chameleon.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" C:\chameleon.iss
+          if (-not (Test-Path C:\installer\Chameleon-Setup.exe)) { throw 'installer not built' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chameleon-installer
+          path: C:\installer\Chameleon-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: chameleon-windows
