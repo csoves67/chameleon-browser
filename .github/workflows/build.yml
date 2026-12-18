@@ -44,14 +44,20 @@ jobs:
           $zip = Get-ChildItem C:\ff\obj\dist\*.zip | Where-Object Name -match 'win64\.zip$' | Select-Object -First 1
           if (-not $zip) { Get-ChildItem C:\ff\obj\dist; throw 'no package found' }
           Expand-Archive $zip.FullName C:\out
-          $exe = Get-ChildItem C:\out -Recurse -Include chameleon.exe,firefox.exe | Select-Object -First 1
+          Write-Host '--- top of C:\out ---'
+          Get-ChildItem C:\out | Select-Object Name | Format-Table | Out-String | Write-Host
+          Write-Host '--- all exe files ---'
+          Get-ChildItem C:\out -Recurse -Filter *.exe | ForEach-Object { Write-Host $_.FullName }
+          $exe = Get-ChildItem C:\out -Recurse -Filter *.exe | Where-Object { $_.Name -match '^(chameleon|firefox)\.exe$' } | Select-Object -First 1
+          if (-not $exe) { throw 'browser exe not found in package' }
           New-Item -ItemType Directory -Force "$($exe.DirectoryName)\distribution"
           Copy-Item chameleon\src\policies.json "$($exe.DirectoryName)\distribution\"
       - name: Build installer
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          $exe = Get-ChildItem C:\out -Recurse -Include chameleon.exe,firefox.exe | Select-Object -First 1
+          $exe = Get-ChildItem C:\out -Recurse -Filter *.exe | Where-Object { $_.Name -match '^(chameleon|firefox)\.exe$' } | Select-Object -First 1
+          if (-not $exe) { throw 'browser exe not found for installer' }
           $src = $exe.DirectoryName
           $name = $exe.Name
           @"
